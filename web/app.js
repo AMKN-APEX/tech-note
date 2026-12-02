@@ -1,5 +1,5 @@
 import {
-  cardsFromDay, cardsForRead, normalize, loadState, saveState, enroll, dueCards, doneToday, grade, exportState,
+  cardsFromDay, cardsForRead, unenroll, normalize, loadState, saveState, enroll, dueCards, doneToday, grade, exportState,
   importState, videoSearchUrl, DAILY_LIMIT,
 } from "./review.js";
 
@@ -21,6 +21,7 @@ const dayCache = new Map();
 let terms = {};
 let state = loadState(storage);
 let queue = [];
+let dayList = [];
 
 async function getJSON(path) {
   const res = await fetch(path, { cache: "no-cache" });
@@ -231,6 +232,91 @@ async function showNext(total) {
   view.append(card);
 }
 
+// ---------- 一覧（過去の話題を仕分ける） ----------
+async function renderArchive() {
+  const view = $("#view-archive");
+  const days = await Promise.all(dayList.map((d) => getDay(d).catch(() => null)));
+  const items = [];
+  let unread = 0;
+  for (const day of days.filter(Boolean)) {
+    const h = document.createElement("h2");
+    h.className = "archive-day";
+    h.textContent = day.date;
+    items.push(h);
+    for (const topic of day.topics) {
+      const el = archiveItem(day, topic);
+      if (!state.cards[`topic:${topic.id}`]) unread += 1;
+      items.push(el);
+    }
+  }
+  const note = document.createElement("p");
+  note.className = "muted";
+  note.textContent = `未読 ${unread} 件。読んだ話題は「読んだ」で復習に入ります。まだの話題は「読む」で開けます（「答えを見る」を押すと復習に入ります）。`;
+  view.replaceChildren(note, ...items);
+}
+
+function archiveItem(day, topic) {
+  const wrap = document.createElement("div");
+  const row = document.createElement("article");
+  row.className = "card archive-item";
+  const info = document.createElement("div");
+  info.className = "info";
+  const label = document.createElement("div");
+  label.className = "label";
+  label.textContent = topic.field;
+  const title = document.createElement("h3");
+  title.textContent = topic.title;
+  const status = document.createElement("span");
+  const actions = document.createElement("div");
+  actions.className = "actions";
+  info.append(label, title, status);
+  row.append(info, actions);
+  const open = document.createElement("div");
+  open.className = "archive-open";
+  wrap.append(row, open);
+
+  const btn = (text, primary, onClick) => {
+    const b = document.createElement("button");
+    b.textContent = text;
+    if (primary) b.className = "primary";
+    b.addEventListener("click", onClick);
+    return b;
+  };
+  const refresh = () => {
+    const card = state.cards[`topic:${topic.id}`];
+    status.className = card ? "status" : "status unread";
+    status.textContent = card ? "復習中" : "未読";
+    const list = [];
+    if (!card) {
+      list.push(btn("読んだ", true, () => {
+        state = enroll(state, cardsForRead(day, topic.id), new Date());
+        saveState(storage, state);
+        updateBadge();
+        refresh();
+      }));
+    } else if (card.reps === 0) {
+      list.push(btn("取り消す", false, () => {
+        state = unenroll(state, cardsForRead(day, topic.id));
+        saveState(storage, state);
+        updateBadge();
+        refresh();
+      }));
+    }
+    list.push(btn(open.childElementCount ? "閉じる" : "読む", false, () => {
+      if (open.childElementCount) open.replaceChildren();
+      else {
+        const t = renderTopic(topic, day);
+        $(".reveal", t).addEventListener("click", refresh);
+        open.append(t);
+      }
+      refresh();
+    }));
+    actions.replaceChildren(...list);
+  };
+  refresh();
+  return wrap;
+}
+
 // ---------- 設定 ----------
 function setupSettings() {
   const msg = $("#settings-msg");
@@ -251,13 +337,14 @@ function setupSettings() {
 }
 
 // ---------- タブ ----------
-const TITLES = { today: "今日", review: "復習", settings: "設定" };
+const TITLES = { today: "今日", review: "復習", archive: "一覧", settings: "設定" };
 function show(view) {
   for (const b of document.querySelectorAll(".tabs button")) b.classList.toggle("active", b.dataset.view === view);
   for (const v of Object.keys(TITLES)) $(`#view-${v}`).hidden = v !== view;
   $("#heading").textContent = TITLES[view];
   $("#date").hidden = view !== "today";
   if (view === "review") startReview();
+  if (view === "archive") renderArchive();
 }
 
 async function init() {
@@ -267,6 +354,7 @@ async function init() {
     const [index, termData] = await Promise.all([getJSON("data/index.json"), getJSON("data/terms.json")]);
     terms = termData;
     if (!index.days.length) throw new Error("まだデータがありません");
+    dayList = index.days;
     saveState(storage, state); // persist the v1 -> v2 migration
     renderToday(await getDay(index.days[0]));
     updateBadge();

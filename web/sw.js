@@ -1,6 +1,6 @@
 // Network first so deploys reach the phone immediately; cache is only the
 // offline fallback (e.g. no signal on the commute).
-const CACHE = "app-v3";
+const CACHE = "app-v4";
 const SHELL_FILES = ["./", "index.html", "style.css", "app.js", "review.js", "vendor/ts-fsrs.mjs", "manifest.json", "icon.svg"];
 
 self.addEventListener("install", (e) => {

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  cardsFromDay, cardsForRead, normalize, loadState, saveState, enroll, dueCards, grade, exportState, importState, KEY,
+  cardsFromDay, cardsForRead, unenroll, normalize, loadState, saveState, enroll, dueCards, grade, exportState, importState, KEY,
   DAILY_LIMIT,
 } from "../review.js";
 
@@ -128,4 +128,11 @@ test("videoSearchUrl uses video_query, falls back to title, and encodes", () => 
   assert.equal(videoSearchUrl({ title: "t", video_query: "ダイ ボンディング" }),
     "https://www.youtube.com/results?search_query=%E3%83%80%E3%82%A4%20%E3%83%9C%E3%83%B3%E3%83%87%E3%82%A3%E3%83%B3%E3%82%B0");
   assert.equal(videoSearchUrl({ title: "a&b" }), "https://www.youtube.com/results?search_query=a%26b");
+});
+
+test("unenroll removes only never-reviewed cards", () => {
+  let s = enroll(EMPTY, cardsFromDay(day), now);
+  s = grade(s, "term:焼却炉", 3, now);
+  s = unenroll(s, cardsFromDay(day));
+  assert.deepEqual(Object.keys(s.cards), ["term:焼却炉"]);
 });

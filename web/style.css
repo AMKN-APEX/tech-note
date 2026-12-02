@@ -109,7 +109,7 @@ textarea {
 
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0;
-  display: grid; grid-template-columns: repeat(3, 1fr);
+  display: grid; grid-template-columns: repeat(4, 1fr);
   background: var(--surface); border-top: 1px solid var(--border);
   padding-bottom: env(safe-area-inset-bottom, 0);
 }
@@ -121,4 +121,17 @@ textarea {
   display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px;
   background: var(--accent); color: var(--accent-text); font-size: .75rem; line-height: 20px;
 }
+.archive-item { display: flex; align-items: center; gap: 8px; }
+.archive-item .info { flex: 1; min-width: 0; }
+.archive-item h3 { font-size: 1rem; margin: 2px 0 0; }
+.archive-item .actions { display: flex; flex-direction: column; gap: 6px; }
+.archive-item .actions button {
+  min-height: 40px; min-width: 76px; padding: 0 10px; border-radius: 10px; font: inherit; font-size: .85rem;
+  border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer;
+}
+.archive-item .actions button.primary { background: var(--accent); color: var(--accent-text); }
+.status { font-size: .8rem; font-weight: 700; color: var(--known); }
+.status.unread { color: var(--muted); font-weight: 400; }
+.archive-open { margin-top: -4px; }
+.archive-day { margin: 20px 0 0; font-size: 1rem; color: var(--muted); }
 [hidden] { display: none !important; }

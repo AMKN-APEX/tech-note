@@ -76,6 +76,13 @@ export function enroll(state, cards, now) {
   return next;
 }
 
+// Undo a "read" mark: removes only cards that have never been reviewed.
+export function unenroll(state, cards) {
+  const next = { ...state, cards: { ...state.cards } };
+  for (const c of cards) if (next.cards[c.id]?.reps === 0) delete next.cards[c.id];
+  return next;
+}
+
 export const doneToday = (state, now) => state.doneByDay?.[localDate(now)] ?? 0;
 
 // Due cards, oldest first, capped by what is left of today's DAILY_LIMIT.
