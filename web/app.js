@@ -1,8 +1,8 @@
 import {
-  cardsFromDay, normalize, loadState, saveState, enroll, dueCards, grade, exportState, importState, videoSearchUrl,
+  cardsFromDay, cardsForRead, normalize, loadState, saveState, enroll, dueCards, doneToday, grade, exportState,
+  importState, videoSearchUrl, DAILY_LIMIT,
 } from "./review.js";
 
-const ENROLL_DAYS = 30;
 const REVIEW_LIMIT = 5;
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -45,7 +45,8 @@ function renderTerm(t) {
   return el;
 }
 
-function renderTopic(topic, date) {
+function renderTopic(topic, day) {
+  const date = day.date;
   const el = $("#topic-tpl").content.firstElementChild.cloneNode(true);
   $(".field", el).textContent = topic.field;
   $(".title", el).textContent = topic.title;
@@ -117,6 +118,10 @@ function renderTopic(topic, date) {
   $(".reveal", el).addEventListener("click", (e) => {
     $(".answer", el).hidden = false;
     e.currentTarget.hidden = true;
+    // Only what has been read goes into the review queue.
+    state = enroll(state, cardsForRead(day, topic.id), new Date());
+    saveState(storage, state);
+    updateBadge();
   });
   return el;
 }
@@ -132,7 +137,7 @@ function renderToday(day) {
   }
   const h = document.createElement("h2");
   h.textContent = "今日の話題";
-  view.append(h, ...day.topics.map((t) => renderTopic(t, day.date)));
+  view.append(h, ...day.topics.map((t) => renderTopic(t, day)));
 }
 
 // ---------- 復習 ----------
@@ -171,7 +176,9 @@ async function showNext(total) {
     const done = document.createElement("div");
     done.className = "card progress";
     const p = document.createElement("p");
-    p.textContent = total ? "今日の復習は完了！" : "今は復習するカードがありません。";
+    const capped = doneToday(state, new Date()) >= DAILY_LIMIT;
+    p.textContent = capped ? `今日の復習は完了！（1日${DAILY_LIMIT}問まで。残りは明日以降に回します）`
+      : total ? "今日の復習は完了！" : "今は復習するカードがありません。話題の「答えを見る」を開くと復習に入ります。";
     done.append(p);
     if (dueCards(state, new Date(), 1).length) {
       const more = document.createElement("button");
@@ -260,12 +267,8 @@ async function init() {
     const [index, termData] = await Promise.all([getJSON("data/index.json"), getJSON("data/terms.json")]);
     terms = termData;
     if (!index.days.length) throw new Error("まだデータがありません");
-    const recent = index.days.slice(0, ENROLL_DAYS);
-    const days = await Promise.all(recent.map((d) => getDay(d).catch(() => null)));
-    const now = new Date();
-    for (const day of days.filter(Boolean).reverse()) state = enroll(state, cardsFromDay(day), now);
-    saveState(storage, state);
-    if (days[0]) renderToday(days[0]);
+    saveState(storage, state); // persist the v1 -> v2 migration
+    renderToday(await getDay(index.days[0]));
     updateBadge();
   } catch (e) {
     const p = document.createElement("p");
